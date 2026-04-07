@@ -1,0 +1,54 @@
+
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+
+# Cloud / service credentials
+**/credentials.json
+**/service-account*.json
+
+# Local databases / dumps
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.dump
+*.sql.gz
+
+# --- Node / JS ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Build outputs ---
+dist/
+build/
+coverage/
+
+# --- Tooling / caches ---
+.DS_Store
+Thumbs.db
+
+.cache/
+.turbo/
+.eslintcache
+
+# Vite / bundlers
+.vite/
+
+# TypeScript
+*.tsbuildinfo
+
+# IDEs
+.vscode/
+.idea/
+

@@ -29,7 +29,7 @@ export function ComparisonTable({ data, caption }: ComparisonTableProps) {
         <table className="min-w-[720px] w-full border-separate border-spacing-0 text-left text-sm">
           <thead>
             <tr>
-              <th className="sticky left-0 z-10 bg-slate-950/30 px-3 py-2 font-semibold text-slate-200">
+              <th className="sticky left-0 z-10 bg-slate-950/60 px-3 py-2 font-semibold text-slate-200">
                 Factor
               </th>
               {options.map((opt) => (
@@ -43,9 +43,12 @@ export function ComparisonTable({ data, caption }: ComparisonTableProps) {
             </tr>
           </thead>
           <tbody>
-            {data.map((row) => (
-              <tr key={row.factor} className="border-t border-white/10">
-                <td className="sticky left-0 z-10 bg-slate-950/30 px-3 py-2 font-medium text-slate-200">
+            {data.map((row, idx) => (
+              <tr
+                key={row.factor}
+                className={idx % 2 === 0 ? 'bg-slate-950/10' : undefined}
+              >
+                <td className="sticky left-0 z-10 bg-slate-950/60 px-3 py-2 font-medium text-slate-200">
                   {row.factor}
                 </td>
                 {options.map((opt) => (

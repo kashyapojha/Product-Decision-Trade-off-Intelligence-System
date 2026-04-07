@@ -9,35 +9,40 @@ import { useEffect, useState } from 'react'
 import { analyzeDecision, getHistory } from '../lib/api'
 import { clearToken, getToken } from '../lib/auth'
 import { useNavigate } from 'react-router-dom'
+import type { HistoryItem } from '../lib/api'
 
 export function HomePage() {
   const navigate = useNavigate()
-  const [submitted, setSubmitted] = useState<DecisionFormData | null>(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [recommendation, setRecommendation] = useState<string | null>(null)
   const [reason, setReason] = useState<string | null>(null)
   const [scores, setScores] = useState<Record<string, number> | null>(null)
   const [comparison, setComparison] = useState<ComparisonRow[] | null>(null)
   const [historyCount, setHistoryCount] = useState<number | null>(null)
+  const [history, setHistory] = useState<HistoryItem[]>([])
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
 
   useEffect(() => {
     async function loadHistoryCount() {
       const token = getToken()
       if (!token) return
+      setIsLoadingHistory(true)
       try {
-        const history = await getHistory(token)
-        setHistoryCount(history.length)
+        const items = await getHistory(token)
+        setHistory(items)
+        setHistoryCount(items.length)
       } catch (err) {
         setHistoryCount(null)
         setApiError(err instanceof Error ? err.message : 'Failed to load history')
+      } finally {
+        setIsLoadingHistory(false)
       }
     }
     void loadHistoryCount()
   }, [])
 
   async function handleAnalyze(data: DecisionFormData) {
-    setSubmitted(data)
     setApiError(null)
 
     setIsAnalyzing(true)
@@ -64,8 +69,9 @@ export function HomePage() {
       setScores(result.scores)
       setComparison(result.comparison as ComparisonRow[])
 
-      const history = await getHistory(token)
-      setHistoryCount(history.length)
+      const items = await getHistory(token)
+      setHistory(items)
+      setHistoryCount(items.length)
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Analysis failed'
@@ -79,90 +85,123 @@ export function HomePage() {
     }
   }
 
+  function loadFromHistory(item: HistoryItem) {
+    setApiError(null)
+    setRecommendation(item.result.recommendation)
+    setReason(item.result.reason)
+    setScores(item.result.scores)
+    setComparison(item.result.comparison as ComparisonRow[])
+  }
+
   return (
-    <div className="grid gap-6">
-      <header className="grid gap-2">
-        <h1 className="text-balance text-3xl font-semibold tracking-tight">
-          GenAI Product Decision Intelligence System
+    <div className="grid gap-8">
+      <header className="grid gap-3">
+        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300">
+          Decision workspace
+          {historyCount !== null ? (
+            <span className="text-slate-400">•</span>
+          ) : null}
+          {historyCount !== null ? (
+            <span>
+              Saved analyses: <span className="text-slate-200">{historyCount}</span>
+            </span>
+          ) : null}
+        </div>
+        <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+          Make product decisions with structured trade-offs
         </h1>
         <p className="max-w-3xl text-sm text-slate-300">
-          Enter a problem, list your options and constraints, then run an analysis to
-          get a recommended path with supporting rationale and trade-off comparisons.
+          Describe the problem, list your options and constraints, and generate a
+          recommendation with scores and a factor-by-factor comparison. Analyses are
+          saved to your account for later review.
         </p>
-        {historyCount !== null ? (
-          <div className="text-xs text-slate-400">
-            Saved analyses: <span className="text-slate-300">{historyCount}</span>
-          </div>
-        ) : null}
       </header>
 
-      <DecisionForm onAnalyze={handleAnalyze} isSubmitting={isAnalyzing} />
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr,420px]">
+        <div className="grid gap-6">
+          <DecisionForm onAnalyze={handleAnalyze} isSubmitting={isAnalyzing} />
 
-      {apiError ? (
-        <section className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-200">
-          {apiError}
-        </section>
-      ) : null}
+          {apiError ? (
+            <section className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-200">
+              {apiError}
+            </section>
+          ) : null}
 
-      {isAnalyzing ? (
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
-          <div className="flex items-center gap-3 text-sm text-slate-300">
-            <span
-              aria-hidden="true"
-              className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
-            />
-            Analyzing...
+          {isAnalyzing ? (
+            <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
+              <div className="flex items-center gap-3 text-sm text-slate-300">
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                />
+                Analyzing...
+              </div>
+            </section>
+          ) : null}
+
+          <div className="grid gap-6">
+            {recommendation && reason ? (
+              <ResultDisplay recommendation={recommendation} reason={reason} />
+            ) : (
+              <section className="rounded-2xl border border-dashed border-white/10 bg-white/5 p-6 text-sm text-slate-400">
+                Results will appear here after analysis.
+              </section>
+            )}
+
+            {scores ? (
+              <ScoreCards scores={scores} />
+            ) : (
+              <section className="rounded-2xl border border-dashed border-white/10 bg-white/5 p-6 text-sm text-slate-400">
+                Scores will appear here after analysis.
+              </section>
+            )}
+
+            {comparison ? (
+              <ComparisonTable data={comparison} />
+            ) : (
+              <section className="rounded-2xl border border-dashed border-white/10 bg-white/5 p-6 text-sm text-slate-400">
+                Comparison table will appear here after analysis.
+              </section>
+            )}
           </div>
-        </section>
-      ) : null}
+        </div>
 
-      <div className="grid gap-6">
-        {recommendation && reason ? (
-          <ResultDisplay recommendation={recommendation} reason={reason} />
-        ) : (
-          <section className="rounded-2xl border border-dashed border-white/10 bg-white/5 p-6 text-sm text-slate-400">
-            ResultDisplay will appear here after analysis.
-          </section>
-        )}
+        <aside className="grid gap-4 rounded-2xl border border-white/10 bg-white/5 p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-semibold text-slate-200">History</div>
+              <div className="text-xs text-slate-400">Your recent analyses</div>
+            </div>
+            {isLoadingHistory ? (
+              <div className="text-xs text-slate-400">Loading…</div>
+            ) : null}
+          </div>
 
-        {scores ? (
-          <ScoreCards scores={scores} />
-        ) : (
-          <section className="rounded-2xl border border-dashed border-white/10 bg-white/5 p-6 text-sm text-slate-400">
-            ScoreCards will appear here after analysis.
-          </section>
-        )}
-
-        {comparison ? (
-          <ComparisonTable data={comparison} />
-        ) : (
-          <section className="rounded-2xl border border-dashed border-white/10 bg-white/5 p-6 text-sm text-slate-400">
-            ComparisonTable will appear here after analysis.
-          </section>
-        )}
+          {history.length ? (
+            <div className="grid gap-2">
+              {history.slice(0, 7).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => loadFromHistory(item)}
+                  className="rounded-xl border border-white/10 bg-slate-950/30 p-3 text-left hover:bg-slate-950/50"
+                >
+                  <div className="line-clamp-2 text-sm font-medium text-slate-200">
+                    {item.problem}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-400">
+                    {new Date(item.createdAt).toLocaleString()}
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-white/10 bg-slate-950/20 p-4 text-sm text-slate-400">
+              No saved analyses yet. Run your first analysis to populate history.
+            </div>
+          )}
+        </aside>
       </div>
-
-      {submitted ? (
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-6">
-          <div className="text-sm font-semibold text-slate-200">
-            Latest submission
-          </div>
-          <div className="mt-2 grid gap-2 text-sm text-slate-300">
-            <div>
-              <span className="text-slate-400">Problem:</span>{' '}
-              {submitted.problemStatement}
-            </div>
-            <div>
-              <span className="text-slate-400">Options:</span>{' '}
-              {submitted.options.join(', ')}
-            </div>
-            <div>
-              <span className="text-slate-400">Constraints:</span>{' '}
-              {submitted.constraints.length ? submitted.constraints.join(', ') : '—'}
-            </div>
-          </div>
-        </section>
-      ) : null}
     </div>
   )
 }

@@ -11,6 +11,8 @@ CREATE DATABASE decision_intelligence;
 
 Then run `sql/001_init.sql` against your database (via your DB tool, psql, or a migration runner).
 
+Note: if your Postgres server is not on the default port `5432`, make sure `DATABASE_URL` uses the correct port (for example `4321`).
+
 ### Run
 ```bash
 npm install
